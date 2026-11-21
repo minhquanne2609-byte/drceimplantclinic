@@ -3122,20 +3122,31 @@ function PlanPage({ content }: { content: ContentMap }) {
     });
   };
 
-  const moveRow = (phaseId: string, fromId: string, toId: string) => {
-    if (fromId === toId) return;
-    setPhases((p) =>
-      p.map((ph) => {
-        if (ph.id !== phaseId) return ph;
-        const from = ph.rows.findIndex((r) => r.id === fromId);
-        const to = ph.rows.findIndex((r) => r.id === toId);
-        if (from < 0 || to < 0) return ph;
-        const rows = [...ph.rows];
-        const [m] = rows.splice(from, 1);
-        rows.splice(to, 0, m);
-        return { ...ph, rows };
-      }),
-    );
+  // Move a row within a phase OR into another phase. `toId` = the row it is dropped on
+  // (it takes that row's position); null = append to the end of the target phase.
+  const moveRow = (fromPhaseId: string, fromId: string, toPhaseId: string, toId: string | null) => {
+    if (fromPhaseId === toPhaseId && fromId === toId) return;
+    setPhases((p) => {
+      const src = p.find((ph) => ph.id === fromPhaseId);
+      const moved = src?.rows.find((r) => r.id === fromId);
+      if (!src || !moved || !p.some((ph) => ph.id === toPhaseId)) return p;
+      return p.map((ph) => {
+        let rows = ph.rows;
+        if (ph.id === fromPhaseId) rows = rows.filter((r) => r.id !== fromId);
+        if (ph.id === toPhaseId) {
+          let at = toId ? rows.findIndex((r) => r.id === toId) : -1;
+          // Same phase: keep the original feel — dragging down lands AFTER the target row.
+          if (at >= 0 && ph.id === fromPhaseId) {
+            const origFrom = src.rows.findIndex((r) => r.id === fromId);
+            const origTo = src.rows.findIndex((r) => r.id === toId);
+            if (origFrom < origTo) at += 1;
+          }
+          rows = [...rows];
+          rows.splice(at < 0 ? rows.length : at, 0, moved);
+        }
+        return rows === ph.rows ? ph : { ...ph, rows };
+      });
+    });
   };
 
   const moveOffer = (fromId: string, toId: string) => {
@@ -3371,6 +3382,34 @@ function PlanPage({ content }: { content: ContentMap }) {
   const notesRef = useRef<HTMLDivElement | null>(null);
   const [pngOffersWidth, setPngOffersWidth] = useState<number | string>("980px");
 
+  // Make the standalone Special Offers image as READABLE as possible while still fitting
+  // ONE page: grow every text size (via --os) up to the largest factor whose height stays
+  // within an A4-portrait frame at the image's width. A long list simply stays at 1x.
+  const fitOffersToPage = (node: HTMLElement) => {
+    const PAGE_RATIO = 1.414; // A4 portrait height / width
+    const MAX_SCALE = 2.4;
+    const heightAt = (k: number) => {
+      node.style.setProperty("--os", String(k));
+      return node.getBoundingClientRect().height;
+    };
+    const w = node.getBoundingClientRect().width;
+    if (!w) return;
+    const maxH = w * PAGE_RATIO;
+    let lo = 1;
+    let hi = MAX_SCALE;
+    if (heightAt(1) >= maxH) {
+      node.style.setProperty("--os", "1");
+      return;
+    }
+    if (heightAt(hi) <= maxH) return; // already at the cap, fits
+    for (let i = 0; i < 10; i++) {
+      const mid = (lo + hi) / 2;
+      if (heightAt(mid) <= maxH) lo = mid;
+      else hi = mid;
+    }
+    node.style.setProperty("--os", String(Math.floor(lo * 100) / 100));
+  };
+
   const renderPngOffers = (
     items: { id: string; title: string; lines: string[] }[],
     startIndex: number,
@@ -3378,28 +3417,28 @@ function PlanPage({ content }: { content: ContentMap }) {
     listRef?: React.RefObject<HTMLOListElement | null>,
   ) => (
     <div className="rounded-2xl border-2 border-accent/30 bg-card overflow-hidden">
-      <div className="bg-primary text-primary-foreground px-6 py-4 font-medium uppercase tracking-[0.28em] text-[3rem]">
+      <div className="bg-primary text-primary-foreground px-6 py-3 font-medium uppercase tracking-[0.28em] text-[length:calc(3rem*var(--os,1))]">
         <RichText value={offersHeading} as="span" />
         {startIndex > 0 ? <span> (continued)</span> : null}
       </div>
-      <div className="p-6">
+      <div className="p-4">
         {withIntro && toPlain(offerIntro) ? (
-          <RichText value={offerIntro} className="text-[2rem] leading-relaxed text-foreground mb-4" />
+          <RichText value={offerIntro} className="text-[length:calc(2rem*var(--os,1))] leading-[1.4] text-foreground mb-2.5" />
         ) : null}
-        <ol ref={listRef} className="space-y-4">
+        <ol ref={listRef} className="space-y-2.5">
           {items.map((o, i) => (
-            <li key={o.id} className="rounded-xl border border-border bg-card p-4">
+            <li key={o.id} className="rounded-xl border border-border bg-card px-4 py-3">
               <div className="flex items-start gap-3">
-                <span className="shrink-0 w-12 h-12 rounded-full bg-accent text-accent-foreground text-[1.5rem] font-bold inline-flex items-center justify-center">
+                <span className="shrink-0 w-[calc(3rem*var(--os,1))] h-[calc(3rem*var(--os,1))] rounded-full bg-accent text-accent-foreground text-[length:calc(1.5rem*var(--os,1))] font-bold inline-flex items-center justify-center">
                   {startIndex + i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <RichText value={stripLeadingNumber(o.title)} className="text-[2rem] font-semibold text-primary" />
-                  <ul className="mt-1.5 space-y-1">
+                  <RichText value={stripLeadingNumber(o.title)} className="text-[length:calc(2rem*var(--os,1))] font-semibold text-primary" />
+                  <ul className="mt-1 space-y-0.5">
                     {o.lines
                       .filter((l) => toPlain(l))
                       .map((l, j) => (
-                        <li key={j} className="text-[1.75rem] leading-relaxed text-foreground">
+                        <li key={j} className="text-[length:calc(1.75rem*var(--os,1))] leading-[1.4] text-foreground">
                           <RichText value={l.replace(/(?:\s|<br\s*\/?>)+$/i, "")} className="flex-1" />
                         </li>
                       ))}
@@ -3409,22 +3448,22 @@ function PlanPage({ content }: { content: ContentMap }) {
             </li>
           ))}
         </ol>
-        <div className="mt-5 rounded-xl border border-primary/20 bg-secondary/40 p-4">
-          <p className="text-[2rem] font-bold uppercase tracking-[0.2em] text-primary">
+        <div className="mt-3 rounded-xl border border-primary/20 bg-secondary/40 px-4 py-3">
+          <p className="text-[length:calc(2rem*var(--os,1))] font-bold uppercase tracking-[0.2em] text-primary">
             {pngConditions ? toPlain(pngConditions.title) : "Package conditions"}
           </p>
           {pngConditions && pngConditions.lines.filter((l) => toPlain(l)).length ? (
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-1.5 space-y-0.5">
               {pngConditions.lines
                 .filter((l) => toPlain(l))
                 .map((l, j) => (
-                  <li key={j} className="text-[1.75rem] leading-relaxed text-foreground/85">
+                  <li key={j} className="text-[length:calc(1.75rem*var(--os,1))] leading-[1.4] text-foreground/85">
                     <RichText value={l} className="flex-1" />
                   </li>
                 ))}
             </ul>
           ) : (
-            <p className="mt-2 text-[1.75rem] leading-relaxed text-foreground/85">
+            <p className="mt-2 text-[length:calc(1.75rem*var(--os,1))] leading-[1.4] text-foreground/85">
               These benefits are included as part of your treatment plan. They are non-transferable, non-refundable and
               subject to eligibility and the final confirmed treatment plan.
             </p>
@@ -3673,6 +3712,8 @@ function PlanPage({ content }: { content: ContentMap }) {
       restoreCardWidths();
 
       if (hasOffers && pngOffers2Ref.current) {
+        fitOffersToPage(pngOffers2Ref.current);
+        await raf2();
         const offersShot = await shootPretty(pngOffers2Ref.current);
         images.push({ ...offersShot, filename: `${displayName || "Patient"} - Special offers.jpg` });
       }
@@ -3791,6 +3832,8 @@ function PlanPage({ content }: { content: ContentMap }) {
       await raf2();
       const node = pngOffers2Ref.current;
       if (!node) return null;
+      fitOffersToPage(node);
+      await raf2();
       return await shootPretty(node);
     } finally {
       document.body.classList.remove("png-export");
@@ -6054,14 +6097,26 @@ function PlanPage({ content }: { content: ContentMap }) {
                                 </tr>
                               </thead>
                               <tbody>
+                                {phase.rows.length === 0 && dragRow && (
+                                  <tr
+                                    onDragOver={(e) => e.preventDefault()}
+                                    onDrop={() => {
+                                      moveRow(dragRow.phaseId, dragRow.rowId, phase.id, null);
+                                      setDragRow(null);
+                                    }}
+                                  >
+                                    <td colSpan={20} className="py-6 text-center text-[2rem] text-muted-foreground border-2 border-dashed border-primary/40">
+                                      Drop here to move the row into this phase
+                                    </td>
+                                  </tr>
+                                )}
                                 {phase.rows.map((row, ri) => {
                                   return (
                                     <tr
                                       key={row.id}
                                       onDragOver={(e) => e.preventDefault()}
                                       onDrop={() => {
-                                        if (dragRow && dragRow.phaseId === phase.id)
-                                          moveRow(phase.id, dragRow.rowId, row.id);
+                                        if (dragRow) moveRow(dragRow.phaseId, dragRow.rowId, phase.id, row.id);
                                         setDragRow(null);
                                       }}
                                       className={`group align-top hover:bg-muted/40 transition-colors ${
@@ -6073,7 +6128,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                                           draggable
                                           onDragStart={() => setDragRow({ phaseId: phase.id, rowId: row.id })}
                                           onDragEnd={() => setDragRow(null)}
-                                          title="Drag to reorder row"
+                                          title="Drag to reorder row — drop on another phase to move it there"
                                           className="flex justify-center cursor-grab active:cursor-grabbing text-muted-foreground opacity-0 group-hover:opacity-70"
                                         >
                                           <GripVertical size={14} />
@@ -6333,7 +6388,14 @@ function PlanPage({ content }: { content: ContentMap }) {
                                     </td>
                                   </tr>
                                 ))}
-                                <tr className="bg-secondary font-bold text-foreground text-[3rem]">
+                                <tr
+                                  className={`bg-secondary font-bold text-foreground text-[3rem] ${dragRow ? "outline outline-2 outline-dashed outline-primary/50 -outline-offset-2" : ""}`}
+                                  onDragOver={(e) => e.preventDefault()}
+                                  onDrop={() => {
+                                    if (dragRow) moveRow(dragRow.phaseId, dragRow.rowId, phase.id, null);
+                                    setDragRow(null);
+                                  }}
+                                >
                                   <td className="py-3 px-3 print:hidden border-0" />
                                   <td className="py-2.5 px-3 text-center" colSpan={6}>
                                     {toPlain(phase.title).split("—")[0]!.trim() || `Phase ${pi + 1}`}&apos;s Total
