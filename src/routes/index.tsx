@@ -5102,7 +5102,7 @@ function PlanPage({ content }: { content: ContentMap }) {
             </div>
           </div>
 
-          <div className="max-w-[2000px] mx-auto px-12 pb-24">
+          <div className="max-w-[2000px] mx-auto px-12 pb-12">
             <div className="grid gap-8 items-center p-8 md:p-12 rounded-[1.75rem] bg-[color-mix(in_oklab,var(--card)_92%,var(--secondary))] border border-border/70 shadow-[0_30px_60px_-40px_color-mix(in_oklab,var(--primary)_45%,transparent)] relative overflow-hidden">
               <div className="absolute top-0 right-0 w-40 h-40 bg-accent/10 rounded-full blur-3xl" />
               <div className="relative z-10">
@@ -5140,7 +5140,7 @@ function PlanPage({ content }: { content: ContentMap }) {
         {/* Patient Form - overview style */}
         <section
           id="patient-information"
-          className={`max-w-[2000px] mx-auto px-12 py-24 print:py-4 ${hasOverview ? "" : "print:hidden"}`}
+          className={`max-w-[2000px] mx-auto px-12 py-12 print:py-4 ${hasOverview ? "" : "print:hidden"}`}
         >
           <div className="relative bg-card rounded-[1.75rem] border border-border/70 p-8 md:p-12 shadow-[0_30px_60px_-40px_color-mix(in_oklab,var(--primary)_45%,transparent)] overflow-hidden">
             <div className="absolute left-0 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-accent to-transparent" />
