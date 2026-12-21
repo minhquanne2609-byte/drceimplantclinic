@@ -1969,3 +1969,22 @@ body.png-export .plan-table th.plan-col-amount {
     color: #4d6370;
   }
 }
+
+/* Beta: compact sizing. Text and spacing 20% smaller on screen only; the
+   export modes and print go back to 100% so their measurements are unchanged. */
+@media screen {
+  html {
+    --compact: 0.8;
+    font-size: calc(100% * var(--user-font-scale) * var(--compact));
+  }
+  html:has(body.png-export),
+  html:has(body.fullpdf-export) {
+    --compact: 1;
+  }
+  body:not(.png-export):not(.fullpdf-export) #web-root section[id] {
+    margin-top: 1.25rem;
+    margin-bottom: 1.25rem;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+}
