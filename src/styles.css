@@ -1924,3 +1924,19 @@ body.png-export .plan-table th.plan-col-amount {
     zoom: var(--fit, 1);
   }
 }
+
+/* Beta: "sheet" look from the A4 draft: grey desk, each section a white page.
+   Screen only; export and print modes are excluded and keep their own styles. */
+@media screen {
+  body:not(.png-export):not(.fullpdf-export) #web-root {
+    background: #e4ebef;
+  }
+  body:not(.png-export):not(.fullpdf-export) #web-root section[id] {
+    background: #fff;
+    box-shadow: 0 1px 8px rgba(15, 50, 70, 0.14);
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+  }
+}
