@@ -1940,3 +1940,32 @@ body.png-export .plan-table th.plan-col-amount {
     padding-bottom: 3rem;
   }
 }
+
+/* Beta: running header and "Page n of N" footer on every sheet (screen only). */
+@media screen {
+  body:not(.png-export):not(.fullpdf-export) #web-root {
+    counter-reset: sheet;
+  }
+  body:not(.png-export):not(.fullpdf-export) #web-root section[id] {
+    counter-increment: sheet;
+    position: relative;
+  }
+  body:not(.png-export):not(.fullpdf-export) #web-root section[id]::before {
+    content: "Dr. Care Implant Clinic  ·  drcareimplant.com  ·  WhatsApp (+84) 768 738 910";
+    display: block;
+    margin: 0 3rem 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #d5e3ea;
+    font-size: 1.25rem;
+    color: #4d6370;
+  }
+  body:not(.png-export):not(.fullpdf-export) #web-root section[id]::after {
+    content: "Dr. Care Implant Clinic  ·  Page " counter(sheet);
+    display: block;
+    margin: 1.5rem 3rem 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid #d5e3ea;
+    font-size: 1.25rem;
+    color: #4d6370;
+  }
+}
