@@ -77,6 +77,7 @@ import { fetchActiveContent, isContentManager, onContentInvalidated, saveContent
 import { isPdfUrl, shownLimit, uploadClinicMedia, visibleMedia, type MediaItem } from "@/lib/clinic-media";
 import { supabase } from "@/integrations/supabase/client";
 import { useZoomCounterScale } from "@/hooks/use-zoom-counter-scale";
+import { useFitToWidth } from "@/hooks/use-fit-to-width";
 
 /**
  * Framing (fit + position) the owner picked in /content, keyed by image URL.
@@ -2407,6 +2408,7 @@ function PlanPage({ content }: { content: ContentMap }) {
   // so this panel stays readable instead of shrinking to illegible size when
   // the whole page is zoomed way out to see the full treatment plan at once.
   const converterZoomScale = useZoomCounterScale(converterOpen);
+  const { fitOn, fit, toggleFit } = useFitToWidth();
   const [converterAmount, setConverterAmount] = useState("5000000");
   const [converterFrom, setConverterFrom] = useState("VND");
   const [converterTo, setConverterTo] = useState("USD");
@@ -4743,6 +4745,15 @@ function PlanPage({ content }: { content: ContentMap }) {
             <Redo2 size={16} />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={toggleFit}
+          className="no-print print:hidden fixed bottom-5 right-5 z-50 rounded-full bg-primary text-primary-foreground shadow-xl px-4 py-2 text-sm font-semibold"
+          style={{ zoom: 1 / Math.max(0.01, fit) }}
+        >
+          {fitOn ? "Fit: on" : "Fit: off"}
+        </button>
 
         {/* Top accent bar */}
 

@@ -1916,3 +1916,11 @@ body.png-export .plan-table th.plan-col-amount {
     white-space: nowrap !important;
   }
 }
+
+/* Beta: fit the 2000px-wide layout to the screen instead of asking people to
+   zoom the browser out. Screen only; every export mode and print keep 100%. */
+@media screen {
+  body:not(.png-export):not(.fullpdf-export) #web-root {
+    zoom: var(--fit, 1);
+  }
+}
