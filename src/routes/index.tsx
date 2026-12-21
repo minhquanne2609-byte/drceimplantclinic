@@ -4759,6 +4759,32 @@ function PlanPage({ content }: { content: ContentMap }) {
 
         <div className="h-1.5 w-full bg-gradient-to-r from-primary via-accent to-primary no-print" />
 
+        {/* Section nav (A4 draft style) */}
+        <nav
+          aria-label="Sections"
+          className="no-print print:hidden sticky top-[0] z-20 flex gap-1 overflow-x-auto bg-card border-b border-border px-3"
+        >
+          {[
+            ["patient-information", "Patient"],
+            ["advanced-technology", "Technology"],
+            ["visual-records", "X-rays"],
+            ["diagnosis", "Diagnosis"],
+            ["treatment-plan", "Plan"],
+            ["special-offers", "Benefits"],
+            ["implant-procedure", "Procedure"],
+            ["our-clinic", "Clinic"],
+            ["before-after", "Before / After"],
+          ].map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className="flex min-h-[44px] items-center whitespace-nowrap px-3 text-[0.9rem] font-medium text-primary hover:bg-primary/5"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+
         {/* Sticky toolbar */}
         <div className="no-print sticky top-0 z-30 bg-card/95 border-b border-border shadow-md print:hidden">
           <div className="max-w-[2000px] mx-auto flex flex-wrap items-center gap-4 px-5 pt-4 pb-7">
