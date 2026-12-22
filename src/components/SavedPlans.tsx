@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Check,
   Search,
-  Sparkles,
+  Pencil,
   AlertTriangle,
 } from "lucide-react";
 import {
@@ -19,21 +19,12 @@ import {
   listSavedPlans,
   getSavedPlanUpdatedAt,
   loadSavedPlan,
+  renameSavedPlan,
   updateSavedPlan,
   type SavedPlanMeta,
 } from "@/lib/saved-plans";
 import { useZoomCounterScale } from "@/hooks/use-zoom-counter-scale";
 import { deleteDraft, listDrafts, putDraft, type Draft } from "@/lib/draft-store";
-
-// Plans are kept indefinitely (see the saved_plans_no_expiry migration), so
-// the list only ever grows. Past this many, surface a one-click "clean up"
-// option instead of letting the list silently get slower to load/search
-// forever — the visitor can accept, adjust the selection, or ignore it.
-const CLUTTER_THRESHOLD = 80;
-// How many of the oldest (by last-updated) plans get pre-selected when
-// cleanup starts — a meaningful dent without pre-selecting so many that
-// approving the default feels reckless.
-const CLEANUP_BATCH_SIZE = 20;
 
 type Props = {
   /** Current editable state of the whole page. */
@@ -68,13 +59,11 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [autoSaving, setAutoSaving] = useState(false);
   const [recover, setRecover] = useState<Draft | null>(null);
-  const [cleanupMode, setCleanupMode] = useState(false);
-  const [cleanupSelected, setCleanupSelected] = useState<Set<string>>(new Set());
-  const [cleaningUp, setCleaningUp] = useState(false);
 
   const lastJsonRef = useRef<string>("");
   const savedJsonRef = useRef<string>("");
@@ -328,14 +317,9 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
     if (open) void refresh();
   }, [open]);
 
-  // Reset the search box and any in-progress cleanup selection each time
-  // the panel is opened fresh.
+  // Reset the search box each time the panel is opened fresh.
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setCleanupMode(false);
-      setCleanupSelected(new Set());
-    }
+    if (open) setQuery("");
   }, [open]);
 
   const filteredPlans = useMemo(() => {
@@ -438,55 +422,28 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
     }
   };
 
-  /** Enter cleanup mode with the oldest (least-recently-updated) plans pre-selected. */
-  const startCleanup = () => {
-    const oldest = [...plans]
-      .sort((a, b) => new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime())
-      .slice(0, CLEANUP_BATCH_SIZE)
-      .map((p) => p.id);
-    setCleanupSelected(new Set(oldest));
-    setCleanupMode(true);
-  };
-
-  const cancelCleanup = () => {
-    setCleanupMode(false);
-    setCleanupSelected(new Set());
-  };
-
-  const toggleCleanupSelect = (id: string) => {
-    setCleanupSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const confirmCleanup = async () => {
-    const ids = Array.from(cleanupSelected);
-    if (ids.length === 0) return;
-    if (!window.confirm(`Delete ${ids.length} selected plan${ids.length === 1 ? "" : "s"}? This cannot be undone.`))
-      return;
-    setCleaningUp(true);
+  const rename = async (p: SavedPlanMeta) => {
+    const name = (window.prompt("Rename this plan:", p.name) ?? "").trim();
+    if (!name || name === p.name) return;
+    setRenamingId(p.id);
+    // If this is the plan open on the page, switch the name autosave uses first,
+    // so a pending autosave can't write the old name back.
+    const isCurrent = idRef.current === p.id;
+    const previous = nameRef.current;
+    if (isCurrent) nameRef.current = name;
     try {
-      for (const id of ids) {
-        await deleteSavedPlan(id);
-      }
-      setPlans((prev) => prev.filter((p) => !cleanupSelected.has(p.id)));
-      if (currentId && cleanupSelected.has(currentId)) {
-        setCurrentId(null);
-        setCurrentName("");
-      }
-      setStatus(`Deleted ${ids.length} plan${ids.length === 1 ? "" : "s"}`);
-      setTimeout(() => setStatus(""), 3000);
-      cancelCleanup();
+      await renameSavedPlan(p.id, name);
+      if (isCurrent) setCurrentName(name);
+      await refresh();
+      setStatus(`Renamed to “${name}”`);
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : "Could not delete the selected plans.");
+      if (isCurrent) nameRef.current = previous;
+      setStatus(e instanceof Error ? e.message : "Could not rename this plan.");
     } finally {
-      setCleaningUp(false);
+      setRenamingId(null);
+      setTimeout(() => setStatus(""), 3000);
     }
   };
-
 
   return (
     <>
@@ -554,44 +511,6 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                 </div>
               </div>
 
-              {!cleanupMode && plans.length >= CLUTTER_THRESHOLD && (
-                <div className="px-5 py-3 border-b border-border shrink-0 bg-accent/10 flex items-center justify-between gap-3">
-                  <p className="text-xs text-foreground">
-                    <strong>{plans.length} plans saved.</strong> Clearing out old ones can help this
-                    list load faster.
-                  </p>
-                  <button
-                    onClick={startCleanup}
-                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:brightness-110 transition"
-                  >
-                    <Sparkles size={12} /> Clean up
-                  </button>
-                </div>
-              )}
-              {cleanupMode && (
-                <div className="px-5 py-3 border-b border-border shrink-0 bg-accent/10 flex items-center justify-between gap-3">
-                  <p className="text-xs text-foreground">
-                    <strong>{cleanupSelected.size} selected</strong> — oldest plans pre-checked, tick more or
-                    uncheck any.
-                  </p>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={cancelCleanup}
-                      className="px-3 py-1.5 rounded-full border border-border text-xs font-semibold hover:bg-muted transition"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => void confirmCleanup()}
-                      disabled={cleaningUp || cleanupSelected.size === 0}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-destructive text-destructive-foreground text-xs font-semibold hover:brightness-110 transition disabled:opacity-50"
-                    >
-                      {cleaningUp ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                      Delete {cleanupSelected.size}
-                    </button>
-                  </div>
-                </div>
-              )}
 
               <div className="px-5 py-3 border-b border-border shrink-0">
                 <div className="relative">
@@ -643,17 +562,8 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                         key={p.id}
                         className="w-full px-5 py-3 hover:bg-muted transition flex items-center justify-between gap-3"
                       >
-                        {cleanupMode && (
-                          <input
-                            type="checkbox"
-                            checked={cleanupSelected.has(p.id)}
-                            onChange={() => toggleCleanupSelect(p.id)}
-                            className="shrink-0 h-4 w-4 accent-destructive"
-                            aria-label={`Select “${p.name}” for deletion`}
-                          />
-                        )}
                         <button
-                          onClick={() => (cleanupMode ? toggleCleanupSelect(p.id) : void open_(p.id))}
+                          onClick={() => void open_(p.id)}
                           className="min-w-0 flex-1 text-left"
                         >
                           <span className="block font-semibold truncate">{p.name}</span>
@@ -662,7 +572,16 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                             {new Date(p.updated_at).toLocaleString()}
                           </span>
                         </button>
-                        {!cleanupMode && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => void rename(p)}
+                            disabled={renamingId === p.id}
+                            className="shrink-0 p-1.5 rounded-full text-primary hover:bg-primary/10 transition disabled:opacity-50"
+                            title="Rename this plan"
+                            aria-label={`Rename “${p.name}”`}
+                          >
+                            {renamingId === p.id ? <Loader2 size={14} className="animate-spin" /> : <Pencil size={14} />}
+                          </button>
                           <button
                             onClick={() => void remove(p)}
                             disabled={deletingId === p.id}
@@ -675,7 +594,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                               <Trash2 size={14} />
                             )}
                           </button>
-                        )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -806,44 +725,6 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
               </div>
             </div>
 
-            {!cleanupMode && plans.length >= CLUTTER_THRESHOLD && (
-              <div className="px-5 py-3 border-b border-border shrink-0 bg-accent/10 flex items-center justify-between gap-3">
-                <p className="text-sm text-foreground">
-                  <strong>{plans.length} plans saved.</strong> Clearing out old ones can help this list
-                  load faster.
-                </p>
-                <button
-                  onClick={startCleanup}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:brightness-110 transition"
-                >
-                  <Sparkles size={14} /> Clean up
-                </button>
-              </div>
-            )}
-            {cleanupMode && (
-              <div className="px-5 py-3 border-b border-border shrink-0 bg-accent/10 flex items-center justify-between gap-3">
-                <p className="text-sm text-foreground">
-                  <strong>{cleanupSelected.size} selected</strong> — oldest plans pre-checked, tick more or
-                  uncheck any.
-                </p>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={cancelCleanup}
-                    className="px-4 py-2 rounded-full border border-border text-sm font-semibold hover:bg-muted transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => void confirmCleanup()}
-                    disabled={cleaningUp || cleanupSelected.size === 0}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-destructive text-destructive-foreground text-sm font-semibold hover:brightness-110 transition disabled:opacity-50"
-                  >
-                    {cleaningUp ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                    Delete {cleanupSelected.size}
-                  </button>
-                </div>
-              </div>
-            )}
 
             <div className="px-5 py-3 border-b border-border shrink-0">
               <div className="relative">
@@ -897,24 +778,11 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                   {filteredPlans.map((p) => (
                     <div
                       key={p.id}
-                      className={`rounded-xl border bg-background p-4 hover:shadow-md transition flex flex-col gap-2 ${
-                        cleanupMode && cleanupSelected.has(p.id)
-                          ? "border-destructive/50 bg-destructive/5"
-                          : "border-border hover:border-primary/40"
-                      }`}
+                      className="rounded-xl border border-border bg-background p-4 hover:border-primary/40 hover:shadow-md transition flex flex-col gap-2"
                     >
                       <div className="flex items-start gap-2">
-                        {cleanupMode && (
-                          <input
-                            type="checkbox"
-                            checked={cleanupSelected.has(p.id)}
-                            onChange={() => toggleCleanupSelect(p.id)}
-                            className="mt-1 shrink-0 h-4 w-4 accent-destructive"
-                            aria-label={`Select “${p.name}” for deletion`}
-                          />
-                        )}
                         <button
-                          onClick={() => (cleanupMode ? toggleCleanupSelect(p.id) : void open_(p.id))}
+                          onClick={() => void open_(p.id)}
                           className="min-w-0 flex-1 text-left"
                         >
                           <span className="block font-semibold truncate">{p.name}</span>
@@ -926,8 +794,16 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                           </span>
                         </button>
                       </div>
-                      {!cleanupMode && (
-                        <div className="flex items-center justify-end mt-1">
+                      <div className="flex items-center justify-end gap-1 mt-1">
+                        <button
+                          onClick={() => void rename(p)}
+                          disabled={renamingId === p.id}
+                          className="shrink-0 p-1.5 rounded-full text-primary hover:bg-primary/10 transition disabled:opacity-50"
+                          title="Rename this plan"
+                          aria-label={`Rename “${p.name}”`}
+                        >
+                          {renamingId === p.id ? <Loader2 size={14} className="animate-spin" /> : <Pencil size={14} />}
+                        </button>
                           <button
                             onClick={() => void remove(p)}
                             disabled={deletingId === p.id}
@@ -940,8 +816,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                               <Trash2 size={14} />
                             )}
                           </button>
-                        </div>
-                      )}
+                      </div>
                     </div>
                   ))}
                 </div>

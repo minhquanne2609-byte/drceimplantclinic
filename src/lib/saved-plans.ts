@@ -65,6 +65,19 @@ export async function updateSavedPlan(
   }
 }
 
+/** Change only the name of a plan; its content is left as it is. */
+export async function renameSavedPlan(id: string, name: string): Promise<void> {
+  const { data: rows, error } = await supabase
+    .from("saved_plans")
+    .update({ name })
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  if (!rows || rows.length === 0) {
+    throw new Error("The server did not accept the new name (plan not found or no permission).");
+  }
+}
+
 /** Last-updated time (ms) of a cloud plan, or null if it no longer exists. */
 export async function getSavedPlanUpdatedAt(id: string): Promise<number | null> {
   const { data, error } = await supabase.from("saved_plans").select("updated_at").eq("id", id).maybeSingle();
