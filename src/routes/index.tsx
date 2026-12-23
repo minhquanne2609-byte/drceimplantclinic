@@ -145,7 +145,7 @@ import {
   rpdTotalVnd,
   RPD_BASE_VND,
 } from "@/lib/plan-rules";
-import { useLiveRates, CURRENCY_CODES, VCB_MODE_LABEL, type VcbMode } from "@/lib/currency";
+import { useLiveRates, CURRENCY_CODES, VCB_MODE_LABEL } from "@/lib/currency";
 import { SavedPlansBar } from "@/components/SavedPlans";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { ShorthandPlanButton } from "@/components/ShorthandPlanDialog";
@@ -2375,8 +2375,6 @@ function PlanPage({ content }: { content: ContentMap }) {
     updatedAt: ratesUpdatedAt,
     sourceLabel: ratesSource,
     vcbCodes,
-    vcbMode,
-    setVcbMode,
     loading: ratesLoading,
     refresh: refreshRates,
   } = useLiveRates();
@@ -4769,18 +4767,6 @@ function PlanPage({ content }: { content: ContentMap }) {
                   {ratesSource}
                   {ratesUpdatedAt ? ` · updated ${ratesUpdatedAt}` : ""}
                 </span>
-                <select
-                  value={vcbMode}
-                  onChange={(e) => setVcbMode(e.target.value as VcbMode)}
-                  className="text-sm bg-transparent border border-border rounded-md px-1.5 py-0.5 text-foreground"
-                  title="Which Vietcombank rate to use: Sell = bank sells foreign currency (higher VND per unit); Buy = bank buys it"
-                >
-                  {(Object.keys(VCB_MODE_LABEL) as VcbMode[]).map((m) => (
-                    <option key={m} value={m}>
-                      {VCB_MODE_LABEL[m]}
-                    </option>
-                  ))}
-                </select>
                 <button
                   onClick={() => void refreshRates()}
                   disabled={ratesLoading}
@@ -6506,7 +6492,7 @@ function PlanPage({ content }: { content: ContentMap }) {
             {cols.some((c) => c.kind === "fx") && (
               <div className="bg-card px-6 pb-5 text-[2rem] text-muted-foreground rounded-b-xl">
                 Foreign-currency amounts are converted from VND using{" "}
-                {ratesSource.startsWith("Vietcombank") ? `Vietcombank exchange rates (${VCB_MODE_LABEL[vcbMode]})` : "live exchange rates"}
+                {ratesSource.startsWith("Vietcombank") ? `Vietcombank exchange rates (${VCB_MODE_LABEL})` : "live exchange rates"}
                 {ratesUpdatedAt ? ` (updated ${ratesUpdatedAt})` : ""}. At this time:{" "}
                 {cols
                   .filter((c) => c.kind === "fx" && (rates[c.currency ?? "AUD"] ?? 0) > 0)

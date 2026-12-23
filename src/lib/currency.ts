@@ -22,28 +22,8 @@ const FALLBACK: Rates = {
   ZAR: 1 / 1410,
 };
 
-export type VcbMode = "sell" | "transfer" | "buy";
-const MODE_KEY = "dci-vcb-mode";
-
-export const VCB_MODE_LABEL: Record<VcbMode, string> = {
-  sell: "Sell",
-  transfer: "Buy (transfer)",
-  buy: "Buy (cash)",
-};
-
-/** VND per 1 unit of the currency, for the chosen Vietcombank column (falls back to another column). */
-function pickVcb(row: VcbRow, mode: VcbMode): number | null {
-  const order: Record<VcbMode, (keyof VcbRow)[]> = {
-    sell: ["sell", "transfer", "buy"],
-    transfer: ["transfer", "buy", "sell"],
-    buy: ["buy", "transfer", "sell"],
-  };
-  for (const k of order[mode]) {
-    const v = row[k];
-    if (typeof v === "number" && v > 0) return v;
-  }
-  return null;
-}
+/** The only Vietcombank column used: the bank's bank-transfer buying rate. */
+export const VCB_MODE_LABEL = "Buy (transfer)";
 
 /**
  * Exchange rates. Vietcombank's board is the primary source (via a server function,
@@ -54,27 +34,6 @@ export function useLiveRates(refreshMs = 5 * 60 * 1000) {
   const [market, setMarket] = useState<Rates | null>(null);
   const [marketAt, setMarketAt] = useState<string | null>(null);
   const [vcb, setVcb] = useState<{ updatedAt: string; rows: Record<string, VcbRow> } | null>(null);
-  const [mode, setModeState] = useState<VcbMode>("buy");
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(MODE_KEY);
-      if (saved === "sell" || saved === "transfer" || saved === "buy") setModeState(saved);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const setMode = (m: VcbMode) => {
-    setModeState(m);
-    try {
-      localStorage.setItem(MODE_KEY, m);
-    } catch {
-      /* ignore */
-    }
-  };
-
   const load = async () => {
     setLoading(true);
     try {
@@ -108,7 +67,7 @@ export function useLiveRates(refreshMs = 5 * 60 * 1000) {
     const codes = new Set<string>();
     if (vcb) {
       for (const [code, row] of Object.entries(vcb.rows)) {
-        const vndPerUnit = pickVcb(row, mode);
+        const vndPerUnit = row.transfer;
         if (vndPerUnit) {
           out[code] = 1 / vndPerUnit;
           codes.add(code);
@@ -116,12 +75,12 @@ export function useLiveRates(refreshMs = 5 * 60 * 1000) {
       }
     }
     return { rates: out, vcbCodes: codes };
-  }, [market, vcb, mode]);
+  }, [market, vcb]);
 
   const updatedAt = vcb ? vcb.updatedAt : marketAt;
-  const sourceLabel = vcb ? `Vietcombank · ${VCB_MODE_LABEL[mode]}` : marketAt ? "market rates" : "estimated rates";
+  const sourceLabel = vcb ? `Vietcombank · ${VCB_MODE_LABEL}` : marketAt ? "market rates" : "estimated rates";
 
-  return { rates, updatedAt, sourceLabel, vcbCodes, vcbMode: mode, setVcbMode: setMode, loading, refresh: load };
+  return { rates, updatedAt, sourceLabel, vcbCodes, loading, refresh: load };
 }
 
 export const CURRENCY_CODES = Array.from(new Set([...Object.keys(FALLBACK), ...ALL_CURRENCY_CODES]));
