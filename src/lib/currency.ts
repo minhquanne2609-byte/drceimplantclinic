@@ -31,6 +31,7 @@ export const VCB_MODE_LABEL = "Buy (transfer)";
  * does not list fall back to a public market-rate API, then to built-in estimates.
  */
 export function useLiveRates(refreshMs = 5 * 60 * 1000) {
+  const [loading, setLoading] = useState(false);
   const [market, setMarket] = useState<Rates | null>(null);
   const [marketAt, setMarketAt] = useState<string | null>(null);
   const [vcb, setVcb] = useState<{ updatedAt: string; rows: Record<string, VcbRow> } | null>(null);
