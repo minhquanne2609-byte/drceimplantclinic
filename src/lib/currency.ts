@@ -54,7 +54,7 @@ export function useLiveRates(refreshMs = 5 * 60 * 1000) {
   const [market, setMarket] = useState<Rates | null>(null);
   const [marketAt, setMarketAt] = useState<string | null>(null);
   const [vcb, setVcb] = useState<{ updatedAt: string; rows: Record<string, VcbRow> } | null>(null);
-  const [mode, setModeState] = useState<VcbMode>("sell");
+  const [mode, setModeState] = useState<VcbMode>("buy");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
