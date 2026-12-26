@@ -2202,57 +2202,11 @@ function PlanPage({ content }: { content: ContentMap }) {
   // ----- Editable images -----
   const heroMedia = visibleMedia(content.hero_image.media)[0];
   const [heroImg, setHeroImg] = useState<string>(heroMedia?.url ?? heroTeam);
-  const heroMediaStyle = useMediaStyle(heroImg);
-  const parsePos = (p?: string) => {
-    const [x, y] = (p ?? "50% 50%").split(" ").map((v) => Number(v.replace("%", "")) || 50);
-    return { x: x ?? 50, y: y ?? 50 };
-  };
-  const [heroPos, setHeroPos] = useState<{ x: number; y: number }>(parsePos(heroMedia?.position));
-  const [heroZoom, setHeroZoom] = useState<number>(Math.max(heroMedia?.zoom ?? 1, 1));
   const [heroHeight, setHeroHeight] = useState<number>(520);
-  // Keep the hero exactly as framed in /content (fit, position, zoom).
-  const heroSig = `${heroMedia?.url ?? ""}|${heroMedia?.position ?? ""}|${heroMedia?.zoom ?? 1}`;
   useEffect(() => {
-    if (!heroMedia?.url) return;
-    setHeroImg(heroMedia.url);
-    setHeroPos(parsePos(heroMedia.position));
-    setHeroZoom(Math.max(heroMedia.zoom ?? 1, 1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [heroSig]);
+    if (heroMedia?.url) setHeroImg(heroMedia.url);
+  }, [heroMedia?.url]);
 
-  const heroBoxRef = useRef<HTMLDivElement>(null);
-  const heroDrag = useRef<{ startX: number; startY: number; posX: number; posY: number } | null>(null);
-  const onHeroMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest("[data-no-drag]")) return;
-    if (!contentManager) return; // hero framing is shared content — only a content manager can reposition it
-    heroDrag.current = { startX: e.clientX, startY: e.clientY, posX: heroPos.x, posY: heroPos.y };
-    let moved = false;
-    let last = { x: heroPos.x, y: heroPos.y };
-    const move = (ev: MouseEvent) => {
-      if (!heroDrag.current || !heroBoxRef.current) return;
-      const rect = heroBoxRef.current.getBoundingClientRect();
-      const dx = ((ev.clientX - heroDrag.current.startX) / rect.width) * 100;
-      const dy = ((ev.clientY - heroDrag.current.startY) / rect.height) * 100;
-      const nx = Math.max(0, Math.min(100, heroDrag.current.posX - dx));
-      const ny = Math.max(0, Math.min(100, heroDrag.current.posY - dy));
-      moved = true;
-      last = { x: nx, y: ny };
-      setHeroPos(last);
-    };
-    const up = () => {
-      heroDrag.current = null;
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-      if (moved) {
-        const current = visibleMedia(content.hero_image.media)[0];
-        void commitMediaContent("hero_image", [
-          { ...current, url: heroImg, fit: current?.fit ?? "cover", position: `${last.x}% ${last.y}%`, zoom: heroZoom },
-        ]);
-      }
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-  };
   const [patientImg, setPatientImg] = useState<string>(drCareLogo);
   const [featureImg, setFeatureImg] = useState<string>(implantIllustration);
   const [logoImg, setLogoImg] = useState<string>(drCareLogo);
@@ -4939,77 +4893,17 @@ function PlanPage({ content }: { content: ContentMap }) {
               <LogIn size={14} /> Sign in
             </Link>
           </div>
-          <div
-            ref={heroBoxRef}
-            onMouseDown={onHeroMouseDown}
-            style={{ height: heroHeight }}
-            className={`print-hero group relative overflow-hidden w-full mb-10 shadow-2xl shadow-primary/15 select-none ${contentManager ? "cursor-grab active:cursor-grabbing" : ""}`}
-          >
-            <img
-              src={heroImg}
-              alt="Clinic hero"
-              draggable={false}
-              style={{
-                objectFit: heroMediaStyle?.objectFit ?? "cover",
-                objectPosition: `${heroPos.x}% ${heroPos.y}%`,
-                transform: `scale(${heroZoom})`,
-                transformOrigin: `${heroPos.x}% ${heroPos.y}%`,
-              }}
-              className="w-full h-full object-cover transition-transform duration-100 pointer-events-none"
-            />
+          {/* Cover photo: the height follows the picture, so it is never cropped. */}
+          <div className="print-hero group relative w-full mb-10 shadow-2xl shadow-primary/15 select-none">
+            <img src={heroImg} alt="Clinic hero" draggable={false} className="block w-full h-auto" />
 
             {/* Toolbar (no-drag) — hero is shared clinic branding, so only a
                 signed-in content manager can edit it here (writes straight
                 through to the shared content row; see commitMediaContent). */}
             {contentManager && (
               <div
-                data-no-drag
                 className="absolute top-4 right-4 z-20 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition print:hidden"
-                onMouseDown={(e) => e.stopPropagation()}
               >
-                <button
-                  onClick={() => {
-                    const z = Math.max(1, +(heroZoom - 0.1).toFixed(2));
-                    const current = visibleMedia(content.hero_image.media)[0];
-                    void commitMediaContent("hero_image", [
-                      { ...current, url: heroImg, fit: current?.fit ?? "cover", position: `${heroPos.x}% ${heroPos.y}%`, zoom: z },
-                    ]).then((ok) => ok && setHeroZoom(z));
-                  }}
-                  className="p-2 rounded-full bg-white/95 text-primary shadow-lg hover:bg-white"
-                  aria-label="Zoom out"
-                >
-                  <ZoomOut size={15} />
-                </button>
-                <button
-                  onClick={() => {
-                    const z = Math.min(3, +(heroZoom + 0.1).toFixed(2));
-                    const current = visibleMedia(content.hero_image.media)[0];
-                    void commitMediaContent("hero_image", [
-                      { ...current, url: heroImg, fit: current?.fit ?? "cover", position: `${heroPos.x}% ${heroPos.y}%`, zoom: z },
-                    ]).then((ok) => ok && setHeroZoom(z));
-                  }}
-                  className="p-2 rounded-full bg-white/95 text-primary shadow-lg hover:bg-white"
-                  aria-label="Zoom in"
-                >
-                  <ZoomIn size={15} />
-                </button>
-                <button
-                  onClick={() => {
-                    const current = visibleMedia(content.hero_image.media)[0];
-                    void commitMediaContent("hero_image", [
-                      { ...current, url: heroImg, fit: current?.fit ?? "cover", position: "50% 50%", zoom: 1 },
-                    ]).then((ok) => {
-                      if (ok) {
-                        setHeroPos({ x: 50, y: 50 });
-                        setHeroZoom(1);
-                      }
-                    });
-                  }}
-                  className="p-2 rounded-full bg-white/95 text-primary shadow-lg hover:bg-white"
-                  aria-label="Reset position"
-                >
-                  <RotateCcw size={15} />
-                </button>
                 <label className="cursor-pointer flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/95 text-primary text-xs font-bold shadow-lg hover:bg-white">
                   <Upload size={14} /> Replace
                   <input
@@ -5027,7 +4921,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                         window.alert("Tải ảnh lên thất bại, vui lòng thử lại.");
                         return;
                       }
-                      const media: MediaItem = { ...uploaded, position: `${heroPos.x}% ${heroPos.y}%`, zoom: heroZoom };
+                      const media: MediaItem = uploaded;
                       const ok = await commitMediaContent("hero_image", [media]);
                       if (ok) setHeroImg(media.url);
                     }}
@@ -5035,46 +4929,6 @@ function PlanPage({ content }: { content: ContentMap }) {
                 </label>
               </div>
             )}
-
-            {/* Height resize handle */}
-            <div
-              data-no-drag
-              onMouseDown={(e) => {
-                e.stopPropagation();
-                const startY = e.clientY;
-                const startH = heroHeight;
-                const move = (ev: MouseEvent) => {
-                  setHeroHeight(Math.max(280, Math.min(800, startH + (ev.clientY - startY))));
-                };
-                const up = () => {
-                  window.removeEventListener("mousemove", move);
-                  window.removeEventListener("mouseup", up);
-                };
-                window.addEventListener("mousemove", move);
-                window.addEventListener("mouseup", up);
-              }}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 w-20 h-2.5 rounded-full bg-white/80 hover:bg-white cursor-ns-resize opacity-0 group-hover:opacity-100 transition print:hidden shadow"
-              title="Drag to resize height"
-            />
-
-            {/* Drag hint */}
-            {contentManager && (
-              <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/50 text-white text-xs font-semibold backdrop-blur opacity-0 group-hover:opacity-100 transition print:hidden">
-                <Move size={12} /> Drag to reposition
-              </div>
-            )}
-          </div>
-
-          {/* Hero title — its own band under the photo, never overlapping faces */}
-          <div className="bg-primary text-primary-foreground">
-            <div className="max-w-[2000px] mx-auto px-8 md:px-14 py-10 md:py-14 flex flex-col items-center text-center">
-              <Editable
-                as="h1"
-                value={heroTitle}
-                onChange={setHeroTitle}
-                className="block text-[2.75rem] md:text-[4.5rem] font-semibold leading-[1.1] tracking-tight max-w-4xl"
-              />
-            </div>
           </div>
 
           <div className="max-w-[2000px] mx-auto px-12 pb-24">

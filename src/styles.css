@@ -450,9 +450,6 @@ html {
     object-fit: cover !important;
   }
   /* Hero banner keeps a document-friendly height on A4 */
-  .print-hero {
-    height: 62mm !important;
-  }
 
   /* Clinic photos print as one tight, edge-to-edge row regardless of screen layout. */
   .clinic-print-gallery.is-collage {
