@@ -6332,7 +6332,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                                       <input
                                         type="text"
                                         value={d.label}
-                                        onChange={(e) => updateDeduction(phase.id, d.id, { label: e.target.value.toUpperCase() })}
+                                        onChange={(e) => updateDeduction(phase.id, d.id, { label: e.target.value })}
                                         className="uppercase w-full text-center bg-transparent outline-none border-b border-dotted border-transparent hover:border-border focus:border-primary print:hidden"
                                       />
                                       <span className="hidden print:block uppercase">{d.label}</span>
