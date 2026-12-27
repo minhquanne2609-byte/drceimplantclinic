@@ -711,7 +711,7 @@ const SHIPPED: Record<ContentKey, ShippedValue> = {
         title: "Details",
         lines: [
           "Address: P3-0.SH08, Park 3, Vinhomes Central Park, 720A Dien Bien Phu, Thanh My Tay Ward, Binh Thanh District, Ho Chi Minh City, Vietnam.",
-          "WhatsApp: (+84) 768738910 / (+84) 77 5138910",
+          "WhatsApp: +84 76 873 8910",
           "Email: tu.nc@drcareimplant.com",
           "Website: https://drcareimplant.com/",
           "Working hours: Mon – Sat, 8:00 – 18:00",

@@ -55,6 +55,7 @@ import baAfter1 from "@/assets/clinic/after-1.jpg";
 import implantIllustration from "@/assets/implant-illustration.png";
 import toothIcon from "@/assets/tooth-icon.png";
 import drCareLogo from "@/assets/drcare-logo-new-upload.png";
+import whatsAppQr from "@/assets/whatsapp-qr.png";
 import techDcarerNavigation from "@/assets/clinic/tech-dcarer-navigation.jpg";
 import techDigitalControl from "@/assets/clinic/tech-digital-control.webp";
 import techSurgicalGuide from "@/assets/clinic/tech-surgical-guide.jpg";
@@ -809,6 +810,49 @@ function PhoneLink({
         ),
       )}
     </span>
+  );
+}
+
+// The clinic now uses one WhatsApp number. Saved content may still list both,
+// so drop the retired one and write the remaining one in a single format.
+function cleanClinicPhone(raw: string) {
+  return raw
+    .replace(/\s*\/?\s*\(?\+84\)?[\s.-]*77[\s.-]*513[\s.-]*8910/g, "")
+    .replace(/\(?\+84\)?[\s.-]*76[\s.-]*873[\s.-]*8910/g, "+84 76 873 8910");
+}
+
+// One "Label: value" line of the contact details, with the label in bold.
+function ContactRow({
+  icon,
+  text,
+  onChange,
+  phone,
+  wide,
+}: {
+  icon: React.ReactNode;
+  text: string;
+  onChange: (v: string) => void;
+  phone?: boolean;
+  wide?: boolean;
+}) {
+  const match = /^([^:]{1,30}):\s*(.*)$/s.exec(text);
+  const label = match ? match[1]! : "";
+  const value = match ? match[2]! : text;
+  const save = (v: string) => onChange(label ? `${label}: ${v}` : v);
+  return (
+    <div className={`flex items-start gap-3 py-3 border-t border-border min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
+      <span className="shrink-0 mt-0.5 p-2 rounded-full bg-accent/20 text-primary">{icon}</span>
+      <div className="min-w-0 break-words">
+        {label && <span className="block text-[0.8em] font-bold text-primary">{label}</span>}
+        {phone ? (
+          <span className="[&_a]:!text-primary [&_a]:font-bold">
+            <PhoneLink value={value} onChange={save} />
+          </span>
+        ) : (
+          <Editable value={value} onChange={save} />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -2014,7 +2058,7 @@ function PlanPage({ content }: { content: ContentMap }) {
       0,
       "Address: P3-0.SH08, Park 3, Vinhomes Central Park, 720A Dien Bien Phu, Thanh My Tay Ward, Binh Thanh District, Ho Chi Minh City, Vietnam.",
     ),
-    phone: contactLine(1, "WhatsApp: (+84) 768738910 / (+84) 77 5138910"),
+    phone: contactLine(1, "WhatsApp: +84 76 873 8910"),
     email: contactLine(2, "Email: tu.nc@drcareimplant.com"),
     website: contactLine(3, "Website: https://drcareimplant.com/"),
     hours: contactLine(4, "Working hours: Mon – Sat, 8:00 – 18:00"),
@@ -6904,44 +6948,48 @@ function PlanPage({ content }: { content: ContentMap }) {
         {/* Clinic information */}
         <section id="our-clinic" className="max-w-[2000px] mx-auto px-12 py-24">
           <div className="rounded-[1.75rem] border border-border/70 bg-card shadow-[0_30px_60px_-40px_color-mix(in_oklab,var(--primary)_45%,transparent)] p-8 md:p-12 avoid-break">
-            <SectionHeading
-              eyebrow="Our clinic"
-              title={<Editable value={clinicInfo.title} onChange={(v) => setClinicInfo((c) => ({ ...c, title: v }))} />}
-              subtitle={
-                <Editable value={clinicInfo.blurb} onChange={(v) => setClinicInfo((c) => ({ ...c, blurb: v }))} />
-              }
-              className="max-w-none"
-            />
-            <div className="grid sm:grid-cols-2 gap-3 mt-6 text-[2rem] font-medium text-foreground">
-              <div className="flex items-start gap-3 rounded-xl bg-muted border border-border px-4 py-3">
-                <span className="shrink-0 mt-0.5 p-2 rounded-lg bg-accent text-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.3)]">
-                  <MapPin size={18} />
-                </span>
-                <Editable value={clinicInfo.address} onChange={(v) => setClinicInfo((c) => ({ ...c, address: v }))} />
+            <p className="text-[1.25rem] font-bold uppercase tracking-[0.18em] text-primary/70">Our clinic</p>
+            <h2 className="mt-2 text-[3rem] md:text-[3.5rem] font-bold text-primary leading-[1.2] capitalize">
+              <Editable value={clinicInfo.title} onChange={(v) => setClinicInfo((c) => ({ ...c, title: v }))} />
+            </h2>
+            <div className="mt-2 h-1.5 w-20 rounded-full bg-accent" aria-hidden />
+            <p className="mt-4 text-[2rem] leading-relaxed text-foreground/85">
+              <Editable value={clinicInfo.blurb} onChange={(v) => setClinicInfo((c) => ({ ...c, blurb: v }))} />
+            </p>
+            <div className="mt-6 flex items-start gap-8 text-[2rem] text-foreground">
+              <div className="grid flex-1 min-w-0 sm:grid-cols-2 gap-x-6">
+                <ContactRow
+                  wide
+                  icon={<MapPin size={18} />}
+                  text={clinicInfo.address}
+                  onChange={(v) => setClinicInfo((c) => ({ ...c, address: v }))}
+                />
+                <ContactRow
+                  icon={<Phone size={18} />}
+                  text={cleanClinicPhone(clinicInfo.phone)} phone
+                  onChange={(v) => setClinicInfo((c) => ({ ...c, phone: v }))}
+                />
+                <ContactRow
+                  icon={<Clock size={18} />}
+                  text={clinicInfo.hours}
+                  onChange={(v) => setClinicInfo((c) => ({ ...c, hours: v }))}
+                />
+                <ContactRow
+                  wide
+                  icon={<Mail size={18} />}
+                  text={clinicInfo.email}
+                  onChange={(v) => setClinicInfo((c) => ({ ...c, email: v }))}
+                />
+                <ContactRow
+                  wide
+                  icon={<Globe size={18} />}
+                  text={clinicInfo.website}
+                  onChange={(v) => setClinicInfo((c) => ({ ...c, website: v }))}
+                />
               </div>
-              <div className="flex items-start gap-3 rounded-xl bg-muted border border-border px-4 py-3">
-                <span className="shrink-0 mt-0.5 p-2 rounded-lg bg-accent text-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.3)]">
-                  <Phone size={18} />
-                </span>
-                <PhoneLink value={clinicInfo.phone} onChange={(v) => setClinicInfo((c) => ({ ...c, phone: v }))} />
-              </div>
-              <div className="flex items-start gap-3 rounded-xl bg-muted border border-border px-4 py-3">
-                <span className="shrink-0 mt-0.5 p-2 rounded-lg bg-accent text-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.3)]">
-                  <Mail size={18} />
-                </span>
-                <Editable value={clinicInfo.email} onChange={(v) => setClinicInfo((c) => ({ ...c, email: v }))} />
-              </div>
-              <div className="flex items-start gap-3 rounded-xl bg-muted border border-border px-4 py-3">
-                <span className="shrink-0 mt-0.5 p-2 rounded-lg bg-accent text-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.3)]">
-                  <Globe size={18} />
-                </span>
-                <Editable value={clinicInfo.website} onChange={(v) => setClinicInfo((c) => ({ ...c, website: v }))} />
-              </div>
-              <div className="flex items-start gap-3 rounded-xl bg-muted border border-border px-4 py-3 sm:col-span-2">
-                <span className="shrink-0 mt-0.5 p-2 rounded-lg bg-accent text-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.3)]">
-                  <Clock size={18} />
-                </span>
-                <Editable value={clinicInfo.hours} onChange={(v) => setClinicInfo((c) => ({ ...c, hours: v }))} />
+              <div className="shrink-0 w-52 text-center">
+                <img src={whatsAppQr} alt="WhatsApp QR code" className="w-full h-auto" />
+                <p className="mt-1 text-[1.25rem] font-bold text-primary">Scan to chat on WhatsApp</p>
               </div>
             </div>
 
@@ -7161,7 +7209,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                 className="inline-flex items-center gap-3 text-[1.5rem] md:text-[2rem] font-semibold uppercase tracking-[0.08em] text-primary-foreground transition-transform hover:scale-[1.02]"
                 onClick={(e) => {
                   e.preventDefault();
-                  window.open(whatsAppClickUrl("(+84) 768 738 910"), "_blank", "noopener,noreferrer");
+                  window.open(whatsAppClickUrl("+84 76 873 8910"), "_blank", "noopener,noreferrer");
                 }}
               >
                 <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-md">
@@ -7179,25 +7227,10 @@ function PlanPage({ content }: { content: ContentMap }) {
                     className="underline hover:text-accent-foreground"
                     onClick={(e) => {
                       e.preventDefault();
-                      window.open(whatsAppClickUrl("(+84) 768 738 910"), "_blank", "noopener,noreferrer");
+                      window.open(whatsAppClickUrl("+84 76 873 8910"), "_blank", "noopener,noreferrer");
                     }}
                   >
-                    WhatsApp: (+84) 768 738 910
-                  </a>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone size={20} className="text-accent" />
-                  <a
-                    href="https://wa.me/84775138910"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline hover:text-accent-foreground"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      window.open(whatsAppClickUrl("(+84) 77 513 8910"), "_blank", "noopener,noreferrer");
-                    }}
-                  >
-                    (+84) 77 513 8910
+                    WhatsApp: +84 76 873 8910
                   </a>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
