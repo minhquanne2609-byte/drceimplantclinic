@@ -3368,8 +3368,8 @@ function PlanPage({ content }: { content: ContentMap }) {
     withIntro: boolean,
     listRef?: React.RefObject<HTMLOListElement | null>,
   ) => (
-    <div className="rounded-2xl border-2 border-accent/30 bg-card overflow-hidden">
-      <div className="bg-primary text-primary-foreground px-6 py-3 font-medium uppercase tracking-[0.28em] text-[length:calc(3rem*var(--os,1))]">
+    <div className="rounded-2xl border border-border bg-card overflow-hidden">
+      <div className="bg-primary text-primary-foreground border-b-[6px] border-accent px-6 py-3 font-bold not-italic [&_*]:!not-italic text-[length:calc(3rem*var(--os,1))]">
         <RichText value={offersHeading} as="span" />
         {startIndex > 0 ? <span> (continued)</span> : null}
       </div>
@@ -3377,15 +3377,15 @@ function PlanPage({ content }: { content: ContentMap }) {
         {withIntro && toPlain(offerIntro) ? (
           <RichText value={offerIntro} className="text-[length:calc(2rem*var(--os,1))] leading-[1.4] text-foreground mb-2.5" />
         ) : null}
-        <ol ref={listRef} className="space-y-2.5">
+        <ol ref={listRef} className="divide-y divide-border">
           {items.map((o, i) => (
-            <li key={o.id} className="rounded-xl border border-border bg-card px-4 py-3">
+            <li key={o.id} className="px-2 py-3">
               <div className="flex items-start gap-3">
-                <span className="shrink-0 w-[calc(3rem*var(--os,1))] h-[calc(3rem*var(--os,1))] rounded-full bg-accent text-accent-foreground text-[length:calc(1.5rem*var(--os,1))] font-bold inline-flex items-center justify-center">
+                <span className="shrink-0 w-[calc(3rem*var(--os,1))] h-[calc(3rem*var(--os,1))] rounded-full bg-accent/25 text-primary text-[length:calc(1.5rem*var(--os,1))] font-bold inline-flex items-center justify-center">
                   {startIndex + i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <RichText value={stripLeadingNumber(o.title)} className="text-[length:calc(2rem*var(--os,1))] font-semibold text-primary" />
+                  <RichText value={stripLeadingNumber(o.title)} className="text-[length:calc(2rem*var(--os,1))] font-bold not-italic [&_*]:!not-italic text-primary" />
                   <ul className="mt-1 space-y-0.5">
                     {o.lines
                       .filter((l) => toPlain(l))
@@ -3400,8 +3400,8 @@ function PlanPage({ content }: { content: ContentMap }) {
             </li>
           ))}
         </ol>
-        <div className="mt-3 rounded-xl border border-primary/20 bg-secondary/40 px-4 py-3">
-          <p className="text-[length:calc(2rem*var(--os,1))] font-bold uppercase tracking-[0.2em] text-primary">
+        <div className="mt-3 rounded-xl border-l-[6px] border-accent bg-secondary/40 px-4 py-3 not-italic [&_*]:!not-italic">
+          <p className="text-[length:calc(2rem*var(--os,1))] font-bold text-primary">
             {pngConditions ? toPlain(pngConditions.title) : "Package conditions"}
           </p>
           {pngConditions && pngConditions.lines.filter((l) => toPlain(l)).length ? (
@@ -5404,7 +5404,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                       as="span"
                       value={dxKicker}
                       onChange={setDxKicker}
-                      className="block text-[1.5rem] font-bold uppercase tracking-[0.28em] text-white/70"
+                      className="block text-[1.25rem] font-bold uppercase tracking-[0.18em] text-accent"
                     />
                   </div>
                   <Editable
@@ -6363,10 +6363,10 @@ function PlanPage({ content }: { content: ContentMap }) {
           {/* Important notes — never included in the PNG export */}
           <div
             ref={notesRef}
-            className="png-hide mt-8 avoid-break rounded-2xl border-2 border-primary/25 bg-card shadow-lg overflow-hidden"
+            className="png-hide mt-8 avoid-break rounded-2xl border border-border bg-card overflow-hidden"
           >
-            <div className="bg-primary text-primary-foreground px-6 py-4 flex items-center justify-between gap-4">
-              <span className="font-medium uppercase tracking-[0.28em] text-[1.5rem] md:text-[1.75rem]">
+            <div className="bg-primary text-primary-foreground border-b-[6px] border-accent px-6 py-4 flex items-center justify-between gap-4">
+              <span className="font-bold text-[2rem] md:text-[2.25rem]">
                 <RichText value={content.medical_disclaimer.title} as="span" />
               </span>
               <button
@@ -6389,7 +6389,7 @@ function PlanPage({ content }: { content: ContentMap }) {
               </button>
             </div>
 
-            <div className="p-6 flex flex-col gap-4">
+            <div className="px-6 flex flex-col divide-y divide-border">
               {content.medical_disclaimer.items
                 .map((n, ni) => ({
                   Icon: NOTE_ICONS[ni % NOTE_ICONS.length]!,
@@ -6399,18 +6399,17 @@ function PlanPage({ content }: { content: ContentMap }) {
                 .map((n) => (
                   <div
                     key={n.title}
-                    className="avoid-break group relative overflow-hidden rounded-[1.25rem] border border-primary/15 bg-gradient-to-r from-secondary/40 to-card px-5 py-4 flex items-start gap-4 shadow-sm"
+                    className="avoid-break flex items-start gap-4 py-3"
                   >
-                    <span className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-primary to-accent" />
-                    <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/20">
+                    <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/20 text-primary">
                       <n.Icon size={20} />
                     </span>
                     <div className="min-w-0">
                       <RichText
                         value={n.title}
-                        className="font-semibold text-primary text-[2rem] md:text-[2.25rem] tracking-tight"
+                        className="font-bold not-italic [&_*]:!not-italic text-primary text-[2rem]"
                       />
-                      <RichText value={n.body} className="mt-1 text-[1.75rem] md:text-[2rem] leading-relaxed text-foreground/85" />
+                      <RichText value={n.body} className="mt-1 text-[1.75rem] leading-relaxed text-foreground/85" />
                     </div>
                   </div>
                 ))}
@@ -6462,7 +6461,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                       Patient benefits
                     </span>
                   </div>
-                  <h2 className="text-[4.25rem] md:text-[5.5rem] font-bold tracking-tight text-white leading-[1.12] uppercase">
+                  <h2 className="text-[3rem] md:text-[3.5rem] font-bold text-white leading-[1.2]">
                     <span onClick={(e) => e.stopPropagation()} className="inline-flex">
                       <Editable value={offersHeading} onChange={setOffersHeading} />
                     </span>
@@ -6503,7 +6502,7 @@ function PlanPage({ content }: { content: ContentMap }) {
               </div>
             </div>
 
-            <div className="relative overflow-hidden bg-[color-mix(in_oklab,var(--accent)_8%,var(--card))] p-8 md:p-10">
+            <div className="relative overflow-hidden bg-card border-t-[6px] border-accent p-8 md:p-10">
             <Watermark src={logoImg} alt="" />
             <div className="relative z-10">
 
@@ -6579,7 +6578,7 @@ function PlanPage({ content }: { content: ContentMap }) {
               <p className="text-[2rem] md:text-[2rem] text-foreground leading-relaxed">
                 <Editable value={offerIntro} onChange={setOfferIntro} />
               </p>
-              <ol className="mt-6 space-y-5">
+              <ol className="mt-6 divide-y divide-border border-t border-border">
                 {(() => {
                   let n = 0;
                   return offers.map((o) => {
@@ -6595,7 +6594,7 @@ function PlanPage({ content }: { content: ContentMap }) {
                           if (dragOffer) moveOffer(dragOffer, o.id);
                           setDragOffer(null);
                         }}
-                        className={`avoid-break group relative rounded-2xl bg-card border border-border p-5 pr-10 pl-11 transition-opacity ${
+                        className={`avoid-break group relative py-3 pr-10 pl-11 transition-opacity ${
                           dragOffer === o.id ? "opacity-50" : ""
                         }`}
                       >
@@ -6610,12 +6609,12 @@ function PlanPage({ content }: { content: ContentMap }) {
                         </span>
                         <div className="flex items-start gap-3">
                           {!isConditions && (
-                            <span className="shrink-0 w-10 h-10 rounded-full bg-accent text-accent-foreground text-[1.25rem] font-bold inline-flex items-center justify-center">
+                            <span className="shrink-0 w-10 h-10 rounded-full bg-accent/20 text-primary text-[1.25rem] font-bold inline-flex items-center justify-center">
                               {num}
                             </span>
                           )}
                           <div className="flex-1">
-                            <h3 className="font-semibold text-primary text-[2rem]">
+                            <h3 className="font-bold not-italic [&_*]:!not-italic text-primary text-[2rem]">
                               <Editable
                                 value={cleanTitle}
                                 onChange={(v) =>
