@@ -304,3 +304,56 @@ export function rootCanalVariant(name: string, pulps: number): string {
   const unit = pulps === 1 ? "Pulp" : "Pulps";
   return `${base} for ${pulps} ${unit}`;
 }
+
+// ----- Export file name: short label for the implant option in a plan -----
+
+/** Which jaws a tooth string covers (FDI quadrants 1–2 upper, 3–4 lower, or words). */
+function archesIn(tooth: string): string[] {
+  const s = (tooth || "").toLowerCase();
+  if (/both|full mouth|2\s*(jaws|arches)/.test(s)) return ["upper", "lower"];
+  const out = new Set<string>();
+  if (/upper|maxilla/.test(s)) out.add("upper");
+  if (/lower|mandib/.test(s)) out.add("lower");
+  for (const n of s.match(/\b[1-4][1-8]\b/g) ?? []) out.add(n[0] === "1" || n[0] === "2" ? "upper" : "lower");
+  return [...out];
+}
+
+const SYSTEM_NAMES: [RegExp, string][] = [
+  [/neodent/i, "Neodent"],
+  [/straumann\s*slactive/i, "Straumann SLActive"],
+  [/straumann/i, "Straumann SLA"],
+  [/nobel/i, "Nobel"],
+  [/dentium/i, "Dentium"],
+  [/osstem/i, "Osstem"],
+  [/jdental/i, "JDental Care"],
+];
+
+/**
+ * "AO6", "AO6 both arches", "Dentium system"… or "" when the plan has no
+ * recognisable implant. Full-arch treatment wins over single implants.
+ */
+export function implantFileLabel(rows: { name: string; tooth?: string; qty?: number | string }[]): string {
+  const fullArch = new Map<string, { arches: Set<string>; qty: number }>();
+  const systems: string[] = [];
+  for (const r of rows) {
+    const n = r.name || "";
+    const allOn = n.match(/all[-\s]?on[-\s]?([456])/i);
+    if (allOn && /implant|system/i.test(n) && !/zirconia|denture|teeth|crown|emax|e\.max|abutment/i.test(n)) {
+      const entry = fullArch.get(allOn[1]!) ?? { arches: new Set<string>(), qty: 0 };
+      archesIn(r.tooth || "").forEach((a) => entry.arches.add(a));
+      entry.qty += Number(r.qty) || 1;
+      fullArch.set(allOn[1]!, entry);
+    } else if (isImplantServiceRow(n) && !allOn) {
+      const system = SYSTEM_NAMES.find(([match]) => match.test(n))?.[1];
+      if (system && !systems.includes(system)) systems.push(system);
+    }
+  }
+  if (fullArch.size === 1) {
+    const [[count, { arches, qty }]] = [...fullArch];
+    // Teeth decide the number of jaws; quantity is used only when none are entered.
+    const both = arches.size ? arches.size === 2 : qty >= 2;
+    return `AO${count}${both ? " both arches" : ""}`;
+  }
+  if (fullArch.size > 1) return [...fullArch.keys()].sort().map((c) => `AO${c}`).join(" + ");
+  return systems.length ? `${systems.join(" + ")} system` : "";
+}

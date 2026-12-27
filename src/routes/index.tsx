@@ -131,6 +131,7 @@ import {
   IMPLANT_ABUTMENT_NAMES,
   abutmentForImplant,
   isAllOnImplantSystemRow,
+  implantFileLabel,
   isImplantServiceRow,
   isToothExtractionRow,
   allOnCount,
@@ -3244,6 +3245,14 @@ function PlanPage({ content }: { content: ContentMap }) {
     return `${who} - Plan Using Implant ${hit.brand} ${hit.warranty} Warranty`;
   }, [phases, printScope, displayName]);
 
+  /** "Elena - Treatment plan (AO6)" — used for the plan image and the full PDF. */
+  const planFileBase = () => {
+    const label = implantFileLabel(
+      phases.flatMap((ph) => ph.rows.map((r) => ({ name: toPlain(r.name), tooth: toPlain(r.tooth), qty: r.qty }))),
+    );
+    return `${displayName || "Patient"} - Treatment plan${label ? ` (${label})` : ""}`;
+  };
+
   // Trim uniform blank margins around an exported PNG so the image has no dead space.
   // Returns the actual pixel size of the returned image alongside it — callers that
   // place this image at an explicit size (the Full PDF) need the REAL post-crop
@@ -3702,7 +3711,7 @@ function PlanPage({ content }: { content: ContentMap }) {
       await growToFitContent(node);
       const restoreCardWidths = await equalizePhaseCardWidths(node);
 
-      const base = `${displayName || "Patient"} - Treatment plan${scopeLabel()}`;
+      const base = `${planFileBase()}${scopeLabel()}`;
       const planShot = await shootPretty(node);
       const images = [{ ...planShot, filename: `${base}.jpg` }];
       restoreCardWidths();
@@ -4401,7 +4410,7 @@ function PlanPage({ content }: { content: ContentMap }) {
   ];
 
   const buildFullPdfFromChunks = async (data: FullPdfCaptureData, mode: "download" | "preview" = "download") => {
-    const fileName = `Dr_Care_Treatment_Plan_${(displayName || "Patient").replace(/\s+/g, "_")}.pdf`;
+    const fileName = `${planFileBase()}.pdf`;
 
     let workingChunks = data.chunks;
     let pdf = await buildFullPdfDoc({ ...data, chunks: workingChunks });
@@ -4701,7 +4710,7 @@ function PlanPage({ content }: { content: ContentMap }) {
         : ` (${toPlain(phases[Number(printScope)]?.title || `Phase ${Number(printScope) + 1}`)
             .split("—")[0]!
             .trim()})`;
-    const fileName = `${displayName || "Patient"} - Personalized treatment plan${scoped}`;
+    const fileName = `${planFileBase()}${scoped}`;
     const original = document.title;
     const before = () => {
       document.title = fileName;
