@@ -11,6 +11,7 @@ import {
   Check,
   Search,
   Pencil,
+  Star,
   AlertTriangle,
 } from "lucide-react";
 import {
@@ -20,6 +21,7 @@ import {
   getSavedPlanUpdatedAt,
   loadSavedPlan,
   renameSavedPlan,
+  setSampleSavedPlan,
   updateSavedPlan,
   type SavedPlanMeta,
 } from "@/lib/saved-plans";
@@ -58,6 +60,8 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
   const [currentName, setCurrentName] = useState<string>("");
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<"all" | "sample">("all");
+  const [markingId, setMarkingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -319,14 +323,22 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
 
   // Reset the search box each time the panel is opened fresh.
   useEffect(() => {
-    if (open) setQuery("");
+    if (open) {
+      setQuery("");
+      setTab("all");
+    }
   }, [open]);
 
+  const samples = useMemo(() => plans.filter((p) => p.is_sample === "true"), [plans]);
+  const tabPlans = useMemo(
+    () => (tab === "sample" ? samples : plans.filter((p) => p.is_sample !== "true")),
+    [plans, samples, tab],
+  );
   const filteredPlans = useMemo(() => {
     const q = normalize(query);
-    if (!q) return plans;
-    return plans.filter((p) => normalize(p.name).includes(q) || normalize(p.patient_name || "").includes(q));
-  }, [plans, query]);
+    if (!q) return tabPlans;
+    return tabPlans.filter((p) => normalize(p.name).includes(q) || normalize(p.patient_name || "").includes(q));
+  }, [tabPlans, query]);
 
   const save = async (asNew: boolean) => {
     const suggested = currentName || patientName || "Untitled plan";
@@ -366,8 +378,15 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
       if (id !== idRef.current && !(await confirmLeave())) return;
       const plan = await loadSavedPlan(id);
       restore(plan.data);
-      setCurrentId(plan.id);
-      setCurrentName(plan.name);
+      // A sample opens as a fresh copy: no autosave back into the sample itself.
+      const isSample = (plan.data as { isSample?: boolean } | null)?.isSample === true;
+      setCurrentId(isSample ? null : plan.id);
+      setCurrentName(isSample ? "" : plan.name);
+      idRef.current = isSample ? null : plan.id;
+      if (isSample) {
+        setStatus("Đã mở kế hoạch mẫu (bản sao). Bấm Save để lưu thành kế hoạch mới.");
+        setTimeout(() => setStatus(""), 8000);
+      }
       // Re-baseline from the page itself on the next tick (the database
       // re-orders JSON keys, so comparing against plan.data would look "dirty").
       savedJsonRef.current = "";
@@ -375,7 +394,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
       failCount.current = 0;
       setSaveError("");
       setDirty(false);
-      setLastSavedAt(Date.now());
+      setLastSavedAt(isSample ? null : Date.now());
       setOpen(false);
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Could not open this plan.");
@@ -445,6 +464,68 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
     }
   };
 
+  const toggleSample = async (p: SavedPlanMeta) => {
+    const next = p.is_sample !== "true";
+    setMarkingId(p.id);
+    try {
+      // The plan open on the page stops autosaving once it becomes a sample.
+      if (next && idRef.current === p.id) {
+        if (liveDirty()) await autoSaveCloud();
+        if (liveDirty()) throw new Error("Chưa lưu được thay đổi mới nhất, vui lòng thử lại.");
+        idRef.current = null;
+        setCurrentId(null);
+        setCurrentName("");
+      }
+      await setSampleSavedPlan(p.id, next);
+      await refresh();
+      setStatus(next ? `Đã đưa “${p.name}” vào Kế hoạch mẫu` : `Đã bỏ “${p.name}” khỏi Kế hoạch mẫu`);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Không đổi được kế hoạch mẫu.");
+    } finally {
+      setMarkingId(null);
+      setTimeout(() => setStatus(""), 4000);
+    }
+  };
+
+  const tabs = (
+    <div className="flex gap-2 px-5 pt-3 shrink-0">
+      {(
+        [
+          ["all", "Kế hoạch", plans.length - samples.length],
+          ["sample", "Kế hoạch mẫu", samples.length],
+        ] as const
+      ).map(([key, label, count]) => (
+        <button
+          key={key}
+          onClick={() => setTab(key)}
+          className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
+            tab === key
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border hover:border-primary hover:text-primary"
+          }`}
+        >
+          {label} ({count})
+        </button>
+      ))}
+    </div>
+  );
+
+  const sampleButton = (p: SavedPlanMeta) => (
+    <button
+      onClick={() => void toggleSample(p)}
+      disabled={markingId === p.id}
+      className="shrink-0 p-1.5 rounded-full text-primary hover:bg-primary/10 transition disabled:opacity-50"
+      title={p.is_sample === "true" ? "Bỏ khỏi Kế hoạch mẫu" : "Đưa vào Kế hoạch mẫu"}
+      aria-label={`${p.is_sample === "true" ? "Bỏ mẫu" : "Làm mẫu"} “${p.name}”`}
+    >
+      {markingId === p.id ? (
+        <Loader2 size={14} className="animate-spin" />
+      ) : (
+        <Star size={14} fill={p.is_sample === "true" ? "currentColor" : "none"} />
+      )}
+    </button>
+  );
+
   return (
     <>
       <div className="no-print print:hidden flex items-center gap-2.5">
@@ -512,6 +593,8 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
               </div>
 
 
+              {tabs}
+
               <div className="px-5 py-3 border-b border-border shrink-0">
                 <div className="relative">
                   <Search
@@ -537,7 +620,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                 </div>
                 {!loading && (
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    {filteredPlans.length} of {plans.length} plan{plans.length === 1 ? "" : "s"}
+                    {filteredPlans.length} of {tabPlans.length} plan{tabPlans.length === 1 ? "" : "s"}
                   </p>
                 )}
               </div>
@@ -548,10 +631,10 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                     <Loader2 size={14} className="animate-spin" /> Loading…
                   </div>
                 )}
-                {!loading && plans.length === 0 && (
-                  <div className="p-6 text-sm text-muted-foreground">No saved plans yet.</div>
+                {!loading && tabPlans.length === 0 && (
+                  <div className="p-6 text-sm text-muted-foreground">{tab === "sample" ? "Chưa có kế hoạch mẫu. Bấm ngôi sao ở một kế hoạch để đưa vào đây." : "No saved plans yet."}</div>
                 )}
-                {!loading && plans.length > 0 && filteredPlans.length === 0 && (
+                {!loading && tabPlans.length > 0 && filteredPlans.length === 0 && (
                   <div className="p-6 text-sm text-muted-foreground">No plans match “{query}”.</div>
                 )}
 
@@ -573,6 +656,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                           </span>
                         </button>
                         <div className="flex items-center gap-1 shrink-0">
+                          {sampleButton(p)}
                           <button
                             onClick={() => void rename(p)}
                             disabled={renamingId === p.id}
@@ -726,6 +810,8 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
             </div>
 
 
+            {tabs}
+
             <div className="px-5 py-3 border-b border-border shrink-0">
               <div className="relative">
                 <Search
@@ -751,7 +837,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
               </div>
               {!loading && (
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  {filteredPlans.length} of {plans.length} plan{plans.length === 1 ? "" : "s"}
+                  {filteredPlans.length} of {tabPlans.length} plan{tabPlans.length === 1 ? "" : "s"}
                 </p>
               )}
             </div>
@@ -762,10 +848,10 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                   <Loader2 size={14} className="animate-spin" /> Loading…
                 </div>
               )}
-              {!loading && plans.length === 0 && (
-                <div className="p-6 text-sm text-muted-foreground">No saved plans yet.</div>
+              {!loading && tabPlans.length === 0 && (
+                <div className="p-6 text-sm text-muted-foreground">{tab === "sample" ? "Chưa có kế hoạch mẫu. Bấm ngôi sao ở một kế hoạch để đưa vào đây." : "No saved plans yet."}</div>
               )}
-              {!loading && plans.length > 0 && filteredPlans.length === 0 && (
+              {!loading && tabPlans.length > 0 && filteredPlans.length === 0 && (
                 <div className="p-6 text-sm text-muted-foreground">
                   No plans match “{query}”.
                 </div>
@@ -795,6 +881,7 @@ export function SavedPlansBar({ getSnapshot, restore, patientName }: Props) {
                         </button>
                       </div>
                       <div className="flex items-center justify-end gap-1 mt-1">
+                        {sampleButton(p)}
                         <button
                           onClick={() => void rename(p)}
                           disabled={renamingId === p.id}

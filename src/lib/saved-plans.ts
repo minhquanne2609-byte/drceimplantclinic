@@ -6,6 +6,8 @@ export type SavedPlanMeta = {
   patient_name: string | null;
   updated_at: string;
   expires_at: string;
+  /** "true" when the plan is kept as a sample (stored inside `data`). */
+  is_sample?: string | null;
 };
 
 export type SavedPlan = SavedPlanMeta & { data: unknown };
@@ -14,11 +16,11 @@ export type SavedPlan = SavedPlanMeta & { data: unknown };
 export async function listSavedPlans(): Promise<SavedPlanMeta[]> {
   const { data, error } = await supabase
     .from("saved_plans")
-    .select("id, name, patient_name, updated_at, expires_at")
+    .select("id, name, patient_name, updated_at, expires_at, is_sample:data->>isSample")
     .order("updated_at", { ascending: false })
     .limit(200);
   if (error) throw error;
-  return (data ?? []) as SavedPlanMeta[];
+  return (data ?? []) as unknown as SavedPlanMeta[];
 }
 
 export async function loadSavedPlan(id: string): Promise<SavedPlan> {
@@ -52,6 +54,16 @@ export async function updateSavedPlan(
   patientName: string,
   data: unknown,
 ): Promise<void> {
+  // The page snapshot knows nothing about the sample mark, so carry it over.
+  const { data: current, error: readError } = await supabase
+    .from("saved_plans")
+    .select("is_sample:data->>isSample")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw readError;
+  if ((current as { is_sample?: string } | null)?.is_sample === "true") {
+    data = { ...(data as object), isSample: true };
+  }
   // .select() so we can tell when the update silently matched no row (e.g. a
   // row-level-security rule) — that used to look like a successful save.
   const { data: rows, error } = await supabase
@@ -75,6 +87,20 @@ export async function renameSavedPlan(id: string, name: string): Promise<void> {
   if (error) throw error;
   if (!rows || rows.length === 0) {
     throw new Error("The server did not accept the new name (plan not found or no permission).");
+  }
+}
+
+/** Mark or unmark a plan as a sample; the rest of its content is left as it is. */
+export async function setSampleSavedPlan(id: string, isSample: boolean): Promise<void> {
+  const plan = await loadSavedPlan(id);
+  const { data: rows, error } = await supabase
+    .from("saved_plans")
+    .update({ data: { ...(plan.data as object), isSample } as never })
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  if (!rows || rows.length === 0) {
+    throw new Error("The server did not accept the change (plan not found or no permission).");
   }
 }
 
