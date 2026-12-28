@@ -3422,7 +3422,7 @@ function PlanPage({ content }: { content: ContentMap }) {
     listRef?: React.RefObject<HTMLOListElement | null>,
   ) => (
     <div className="rounded-2xl border border-border bg-card overflow-hidden">
-      <div className="bg-primary text-primary-foreground border-b-[6px] border-accent px-6 py-3 font-bold not-italic [&_*]:!not-italic text-[length:calc(3rem*var(--os,1))]">
+      <div className="bg-primary text-primary-foreground border-b-[6px] border-accent px-6 py-4 font-bold uppercase leading-tight not-italic [&_*]:!not-italic [&_*]:![font-size:inherit] [&_*]:![letter-spacing:normal] [&_*]:![font-weight:inherit] text-[length:calc(4.25rem*var(--os,1))]">
         <RichText value={offersHeading} as="span" />
         {startIndex > 0 ? <span> (continued)</span> : null}
       </div>
