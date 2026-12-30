@@ -3422,9 +3422,19 @@ function PlanPage({ content }: { content: ContentMap }) {
     listRef?: React.RefObject<HTMLOListElement | null>,
   ) => (
     <div className="rounded-2xl border border-border bg-card overflow-hidden">
-      <div className="bg-primary text-primary-foreground border-b-[6px] border-accent px-6 py-4 font-bold uppercase leading-tight not-italic [&_*]:!not-italic [&_*]:![font-size:inherit] [&_*]:![letter-spacing:normal] [&_*]:![font-weight:inherit] text-[length:calc(4.25rem*var(--os,1))]">
-        <RichText value={offersHeading} as="span" />
-        {startIndex > 0 ? <span> (continued)</span> : null}
+      <div className="bg-primary text-primary-foreground border-b-[6px] border-accent px-6 py-4 [container-type:inline-size]">
+        {/* Always one line: large text, capped by the band's width and the heading's length. */}
+        <div
+          className="whitespace-nowrap font-bold uppercase leading-tight not-italic [&_*]:!not-italic [&_*]:!inline [&_*]:!whitespace-nowrap [&_*]:![font-size:inherit] [&_*]:![letter-spacing:normal] [&_*]:![font-weight:inherit]"
+          style={{
+            fontSize: `min(calc(4.25rem * var(--os, 1)), ${(
+              140 / (toPlain(offersHeading).trim().length + (startIndex > 0 ? 12 : 0) || 1)
+            ).toFixed(2)}cqw)`,
+          }}
+        >
+          <RichText value={offersHeading} as="span" />
+          {startIndex > 0 ? <span> (continued)</span> : null}
+        </div>
       </div>
       <div className="p-4">
         {withIntro && toPlain(offerIntro) ? (
